@@ -1,0 +1,262 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7fbf9;
+  --foreground: #0f172a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter), "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+/* Luminous biophilic-clinical aurora canvas */
+.ambient-mesh-bg {
+  position: relative;
+  background-color: #f7fbf9;
+  background-image:
+    radial-gradient(ellipse 70% 55% at 10% 8%, rgba(16, 185, 129, 0.09), transparent 60%),
+    radial-gradient(ellipse 65% 50% at 88% 12%, rgba(6, 182, 212, 0.07), transparent 58%),
+    radial-gradient(ellipse 55% 45% at 50% 88%, rgba(245, 158, 11, 0.04), transparent 62%),
+    radial-gradient(ellipse 60% 50% at 16% 80%, rgba(16, 185, 129, 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Architectural dot-grid overlay (opacity: 0.35) */
+.clinical-dot-grid {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.18) 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: 0.35;
+}
+
+/* Tactile layered clinical card surface */
+.clinical-card {
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(226, 232, 240, 0.75);
+  box-shadow:
+    inset 0 0 0 1px #ffffff,
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 32px -8px rgba(16, 185, 129, 0.08);
+  transition:
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 300ms ease-out;
+}
+
+.clinical-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px #ffffff,
+    0 16px 40px -10px rgba(16, 185, 129, 0.14);
+}
+
+/* Smooth horizontal pill scrolling without visible scrollbar */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes laser-scan {
+  0% {
+    transform: translate3d(0, 4%, 0);
+    opacity: 0.55;
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(0, 880%, 0);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 4%, 0);
+    opacity: 0.55;
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+  }
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 6px 20px -4px rgba(16, 185, 129, 0.32),
+      0 0 0 0 rgba(16, 185, 129, 0.25);
+  }
+  50% {
+    box-shadow:
+      0 10px 28px -4px rgba(13, 148, 136, 0.44),
+      0 0 0 6px rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes float-gentle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes mesh-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(14px, -10px, 0) scale(1.04);
+  }
+}
+
+.animate-stagger-in {
+  animation: stagger-in 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.delay-75 {
+  animation-delay: 75ms;
+}
+
+.delay-150 {
+  animation-delay: 150ms;
+}
+
+.delay-225 {
+  animation-delay: 225ms;
+}
+
+.delay-300 {
+  animation-delay: 300ms;
+}
+
+.animate-laser-scan {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-laser-scan::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 11%;
+  background: linear-gradient(
+    to bottom,
+    rgba(16, 185, 129, 0) 0%,
+    rgba(16, 185, 129, 0.22) 72%,
+    rgba(52, 211, 153, 0.95) 94%,
+    rgba(16, 185, 129, 0) 100%
+  );
+  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.65);
+  animation: laser-scan 2.3s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.animate-shimmer-cta {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-22deg);
+  pointer-events: none;
+}
+
+.animate-shimmer-cta:hover::before,
+.animate-shimmer-cta:active::before {
+  animation: shimmer-sweep 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2.6s ease-in-out infinite;
+}
+
+.animate-float {
+  animation: float-gentle 3.8s ease-in-out infinite;
+}
+
+.animate-mesh-drift {
+  animation: mesh-drift 12s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-stagger-in,
+  .animate-pulse-glow,
+  .animate-float,
+  .animate-mesh-drift {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .animate-laser-scan::after,
+  .animate-shimmer-cta::before {
+    animation: none !important;
+    display: none !important;
+  }
+}
