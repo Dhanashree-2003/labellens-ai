@@ -1,13 +1,6 @@
-export const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // 6 MB per image
+import { ALLOWED_IMAGE_MIME_TYPES, MAX_IMAGE_BYTES } from "@/lib/constants";
 
-const ALLOWED_IMAGE_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-  "image/webp",
-  "image/heic",
-  "image/heif",
-]);
+export { MAX_IMAGE_BYTES } from "@/lib/constants";
 
 function hasValidImageMagicBytes(bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;
@@ -54,6 +47,13 @@ function hasValidImageMagicBytes(bytes: Uint8Array): boolean {
   return false;
 }
 
+/**
+ * Validates an uploaded label image against size, MIME type, and file magic-byte signatures.
+ *
+ * @param file - Uploaded browser `File` metadata.
+ * @param bytes - Raw binary file contents.
+ * @returns Descriptive validation error string, or `null` when the file is safe and valid.
+ */
 export function validateUploadedImage(
   file: File,
   bytes: ArrayBuffer

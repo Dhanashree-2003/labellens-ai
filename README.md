@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LabelLens AI
 
-## Getting Started
+Clinical food label and front-of-pack claim auditor built with **Next.js 16 (App Router + Turbopack)**, **React 19**, **TypeScript**, and **Tailwind CSS v4**. LabelLens AI combines multimodal label OCR (`@google/genai`) with a deterministic **FSSAI & ICMR-NIN** clinical scoring engine supporting **English**, **Hindi (हिंदी)**, and **Marathi (मराठी)**.
 
-First, run the development server:
+## Architecture Overview
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **`app/`** — App Router pages, layouts, and API route handlers:
+  - `app/page.tsx` — Server-side session gate (`Suspense` + `cookies()`) rendering `LabelLensDashboard` or redirecting to `/login`.
+  - `app/login/page.tsx` — Client authentication flow (`Sign In` & `Create Account`).
+  - `app/api/analyze/route.ts` — Multipart label analysis endpoint (`POST`): validates uploads, extracts nutrition/ingredients/claims via Gemini, runs deterministic FSSAI rules, and localizes prolonged-use projections.
+  - `app/api/translate/route.ts` — Claim translation endpoint (`POST`).
+  - `app/api/auth/{login,register,logout,me}/route.ts` — Signed HTTP-only cookie authentication endpoints.
+- **`components/`** — Modular client UI components:
+  - `LabelLensDashboard.tsx` — Main scanner dock, health profile selector, image compression, and audit feed.
+  - `LanguageSelectorBar.tsx`, `NutritionTelemetryStrip.tsx`, `ClinicalEngineCard.tsx`, `ProlongedUseCard.tsx`, `HealthierSwapsCard.tsx` — Self-contained UI cards.
+- **`lib/`** — Shared domain logic, types, and security utilities:
+  - `lib/types.ts` — Centralized strict TypeScript interfaces and union types.
+  - `lib/constants.ts` — Scoring thresholds, rate-limit windows, upload limits, regex patterns, and static localized prolonged-use strings.
+  - `lib/insAdditives.ts` — Curated 124-entry FSSAI INS food additive registry.
+  - `lib/fssaiClinicalEngine.ts` — Deterministic HFSS Red-Hexagon checks, top-3 ingredient alerts, INS additive matching, and organ-system impact predictor.
+  - `lib/i18n.ts` & `lib/prolongedUseI18n.ts` — Full UI and clinical output localization (`English`, `Hindi`, `Marathi`).
+  - `lib/auth.ts`, `lib/rate-limit.ts`, `lib/upload-security.ts`, `lib/gemini-errors.ts` — Scrypt password hashing, HMAC session cookies, sliding-window rate limiting, magic-byte image validation, and Gemini error parsing.
+- **`proxy.ts`** — Request boundary enforcing same-origin checks, security headers (CSP, `X-Frame-Options`, `nosniff`), and session redirects.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Environment Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Copy `.env.example` to `.env.local`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```bash
+   cp .env.example .env.local
+   ```
 
-## Learn More
+2. Populate the variables defined in `.env.example`:
+   - `GEMINI_API_KEY` — Google Gemini API key for multimodal food label OCR and claim translation.
+   - `AUTH_SECRET` — Strong random HMAC secret for signing session and fallback account cookies.
 
-To learn more about Next.js, take a look at the following resources:
+3. Install dependencies:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```bash
+   npm install
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
+- **Development server (Turbopack):**
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+  ```bash
+  npm run dev
+  ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **TypeScript type-check:**
+
+  ```bash
+  npx tsc --noEmit
+  ```
+
+- **ESLint:**
+
+  ```bash
+  npm run lint
+  ```
+
+- **Unit, API, and UI test suite (Vitest + React Testing Library):**
+
+  ```bash
+  npm test
+  ```
+
+- **Test coverage report (V8):**
+
+  ```bash
+  npm run test:coverage
+  ```
+
+- **Production build:**
+
+  ```bash
+  npm run build
+  ```

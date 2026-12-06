@@ -10,41 +10,55 @@ import {
   verifyAccountToken,
   verifyPassword,
 } from "@/lib/auth";
+import {
+  LOGIN_RATE_LIMIT_MAX,
+  LOGIN_RATE_LIMIT_WINDOW_MS,
+} from "@/lib/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import type { ApiErrorPayload, SessionUser } from "@/lib/types";
 
+/**
+ * Authenticates a user by email and password, issuing signed HTTP-only session
+ * and fallback account cookies on success.
+ *
+ * @param req - JSON `POST` request containing `{ email, password }`.
+ * @returns JSON `{ user }` with session cookies (`200`) or typed `ApiErrorPayload`.
+ */
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as {
-      email?: unknown;
-      password?: unknown;
-    };
+    const parsed = (await req.json()) as unknown;
+    if (typeof parsed !== "object" || parsed === null) {
+      const payload: ApiErrorPayload = { error: "Invalid login request." };
+      return NextResponse.json(payload, { status: 400 });
+    }
+    const body = parsed as { email?: unknown; password?: unknown };
 
-    const email = typeof body?.email === "string" ? body.email.trim() : "";
-    const password = typeof body?.password === "string" ? body.password : "";
+    const email = typeof body.email === "string" ? body.email.trim() : "";
+    const password = typeof body.password === "string" ? body.password : "";
 
     const ip = getClientIp(req);
     const rate = checkRateLimit(
       `login:${ip}:${normalizeEmail(email)}`,
-      10,
-      15 * 60 * 1000
+      LOGIN_RATE_LIMIT_MAX,
+      LOGIN_RATE_LIMIT_WINDOW_MS
     );
     if (!rate.allowed) {
-      return NextResponse.json(
-        {
-          error: `Too many login attempts. Please wait ${rate.retryAfterSeconds}s and try again.`,
-        },
-        {
-          status: 429,
-          headers: { "Retry-After": String(rate.retryAfterSeconds) },
-        }
-      );
+      const payload: ApiErrorPayload = {
+        error: `Too many login attempts. Please wait ${rate.retryAfterSeconds}s and try again.`,
+        code: "RATE_LIMITED",
+        retryAfterSeconds: rate.retryAfterSeconds,
+      };
+      return NextResponse.json(payload, {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      });
     }
 
     if (!email || !password) {
-      return NextResponse.json(
-        { error: "Email and password are required." },
-        { status: 400 }
-      );
+      const payload: ApiErrorPayload = {
+        error: "Email and password are required.",
+      };
+      return NextResponse.json(payload, { status: 400 });
     }
 
     let storedUser = await findUserByEmail(email);
@@ -57,13 +71,11 @@ export async function POST(req: NextRequest) {
       }
     }
     if (!storedUser || !verifyPassword(password, storedUser.passwordHash)) {
-      return NextResponse.json(
-        { error: "Invalid email or password" },
-        { status: 401 }
-      );
+      const payload: ApiErrorPayload = { error: "Invalid email or password" };
+      return NextResponse.json(payload, { status: 401 });
     }
 
-    const sessionUser = {
+    const sessionUser: SessionUser = {
       id: storedUser.id,
       fullName: storedUser.fullName,
       email: storedUser.email,
@@ -80,11 +92,12 @@ export async function POST(req: NextRequest) {
       value: signAccountToken(storedUser),
     });
     return response;
-  } catch (err) {
-    console.error("Login error:", err);
-    return NextResponse.json(
-      { error: "Invalid login request." },
-      { status: 400 }
+  } catch (error: unknown) {
+    console.error(
+      "[auth/login] Login error:",
+      error instanceof Error ? error.message : "Unknown error"
     );
+    const payload: ApiErrorPayload = { error: "Invalid login request." };
+    return NextResponse.json(payload, { status: 400 });
   }
 }

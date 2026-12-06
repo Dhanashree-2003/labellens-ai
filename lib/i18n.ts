@@ -1,17 +1,20 @@
-export type Language = "English" | "Hindi" | "Marathi";
+import type {
+  HtmlLangCode,
+  Language,
+  UiTextDictionary,
+} from "@/lib/types";
 
-export type HealthProfile =
-  | "General"
-  | "Diabetic"
-  | "Low Sodium"
-  | "Gym / High Protein"
-  | "Kids-Safe";
-
-export type IngredientFilter = "All" | "Avoid" | "Caution" | "Safe";
+export type {
+  HealthProfile,
+  HtmlLangCode,
+  IngredientFilter,
+  Language,
+  UiTextDictionary,
+} from "@/lib/types";
 
 export const SUPPORTED_LANGUAGES: ReadonlyArray<{
   code: Language;
-  htmlLang: "en" | "hi" | "mr";
+  htmlLang: HtmlLangCode;
   nativeLabel: string;
 }> = [
   { code: "English", htmlLang: "en", nativeLabel: "English" },
@@ -19,204 +22,11 @@ export const SUPPORTED_LANGUAGES: ReadonlyArray<{
   { code: "Marathi", htmlLang: "mr", nativeLabel: "मराठी" },
 ];
 
-export const LANGUAGE_HTML_LANG: Record<Language, "en" | "hi" | "mr"> = {
+export const LANGUAGE_HTML_LANG: Record<Language, HtmlLangCode> = {
   English: "en",
   Hindi: "hi",
   Marathi: "mr",
 };
-
-export interface UiTextDictionary {
-  meta: {
-    title: string;
-    description: string;
-  };
-  header: {
-    subtitle: string;
-    statusPill: string;
-    languageLabel: string;
-    uploadLanguageLabel: string;
-    resultsLanguageLabel: string;
-    logoutButton: string;
-    loggingOut: string;
-  };
-  hero: {
-    title: string;
-    subtitleLine1: string;
-    subtitleLine2: string;
-  };
-  profiles: {
-    heading: string;
-    activeLabel: string;
-    badgePrefix: string;
-    labels: Record<HealthProfile, string>;
-  };
-  claimInput: {
-    toggleButton: string;
-    frontPhotoLabel: string;
-    compressing: string;
-    frontPackReady: string;
-    autoExtractHint: string;
-    remove: string;
-    uploadFrontImage: string;
-    takeLiveFrontPhoto: string;
-    frontPreviewAlt: string;
-  };
-  uploadZone: {
-    optimizingTitle: string;
-    optimizingSubtitle: string;
-    readyBadge: string;
-    compressedJpeg: (size: string) => string;
-    readabilityHint: string;
-    removeRetake: string;
-    uploadedPreviewAlt: string;
-    dropActiveTitle: string;
-    dropIdleTitle: string;
-    dropSubtitle: string;
-    uploadButton: string;
-    cameraButton: string;
-  };
-  analyze: {
-    loading: string;
-    idle: string;
-    steps: readonly [string, string, string];
-  };
-  errors: {
-    canvasUnavailable: string;
-    compressFailed: string;
-    processImageFailed: string;
-    invalidImageFile: string;
-    invalidFrontImage: string;
-    frontProcessFailed: string;
-    invalidBackImage: string;
-    backProcessFailed: string;
-    noLabelSelected: string;
-    analysisFailed: string;
-    genericAnalysisError: string;
-    rateLimited: (seconds?: number) => string;
-    serviceUnavailableRetrying: string;
-    serviceUnavailable: string;
-    retryNow: string;
-    retryIn: (seconds: number) => string;
-  };
-  results: {
-    sectionAriaLabel: string;
-    reAuditingBanner: (langLabel: string) => string;
-    cleanlinessScoreLabel: string;
-    scoreThemes: {
-      clean: string;
-      moderate: string;
-      avoid: string;
-    };
-    claimAudit: {
-      heading: string;
-      verified: string;
-      unverified: string;
-      deceptive: string;
-      misleading: string;
-      auditedClaim: (claim: string) => string;
-      autoExtracted: string;
-    };
-    nutrition: {
-      calories: string;
-      sugar: string;
-      sodium: string;
-      totalFat: string;
-      notListed: string;
-      withinLimit: string;
-      exceedsHfss: string;
-    };
-    hiddenSugar: {
-      heading: string;
-      aliasCount: (count: number) => string;
-      detected: (count: number) => string;
-      noneDetected: string;
-    };
-    allergens: {
-      heading: string;
-      noneFlagged: string;
-    };
-    insCodes: {
-      heading: string;
-      foundCount: (count: number) => string;
-      noneFound: string;
-    };
-    ingredients: {
-      heading: string;
-      subtitle: (profilesText: string) => string;
-      filterAriaLabel: string;
-      filters: Record<IngredientFilter, string>;
-      ratings: {
-        avoid: string;
-        caution: string;
-        safe: string;
-      };
-      noMatches: (filterLabel: string) => string;
-    };
-    swaps: {
-      heading: string;
-      subtitle: string;
-      swapNumber: (num: number) => string;
-    };
-    clinicalEngine: {
-      hfssStripLabel: string;
-      cardHeading: string;
-      verifiedBadge: string;
-      indexedBadge: (count: number) => string;
-      matchedAdditivesHeading: string;
-      noAdditivesMatched: string;
-      kidsSafeYes: string;
-      kidsSafeNo: string;
-      riskHigh: string;
-      riskModerate: string;
-      riskLow: string;
-      allSugarsHeading: string;
-      directSugarBadge: (ingredient: string, rank: number) => string;
-      hiddenSugarBadge: (ingredient: string, rank: number) => string;
-      noSugarsOrSyrups: string;
-      top3Heading: string;
-      noTop3Flags: string;
-      classifiedIngredientsHeading: string;
-      positionPrefix: (pos: number) => string;
-      auditTrailHeading: string;
-      auditColRule: string;
-      auditColDetail: string;
-      auditColPoints: string;
-      finalScoreLabel: string;
-    };
-    prolongedUse: {
-      heading: string;
-      subtitle: string;
-      frequencyLabel: string;
-      triggeredByLabel: string;
-      immediateEffectLabel: string;
-      longTermImpactLabel: string;
-      severityLabels: {
-        high: string;
-        moderate: string;
-        low: string;
-      };
-      organSystemLabels: {
-        "Metabolic & Blood Sugar": string;
-        "Heart & Cholesterol": string;
-        "Gut Microbiome & Digestion": string;
-        "Blood Pressure & Kidneys": string;
-        "Child Focus & Neuro-Behavior": string;
-      };
-    };
-    frontOnly: {
-      naScore: string;
-      unverifiedLabel: string;
-      badge: string;
-      insufficientDataLabel: string;
-      claimsFoundCallout: string;
-      noClaimsCallout: string;
-      nutrientNotDetected: string;
-      unlockEmptyState: string;
-      hiddenSugarMissingLabel: string;
-      ingredientsMissingLabel: string;
-    };
-  };
-}
 
 export const UI_TEXT: Record<Language, UiTextDictionary> = {
   English: {
@@ -920,6 +730,13 @@ export const UI_TEXT: Record<Language, UiTextDictionary> = {
   },
 };
 
+/**
+ * Normalizes an arbitrary language input (ISO code, English name, or native script)
+ * into a supported `Language` union member, defaulting to `"English"`.
+ *
+ * @param value - Unknown language input from query/form/storage.
+ * @returns Normalized `Language`.
+ */
 export function normalizeLanguage(value: unknown): Language {
   if (typeof value !== "string") return "English";
   const trimmed = value.trim();
@@ -938,10 +755,22 @@ export function normalizeLanguage(value: unknown): Language {
   return "English";
 }
 
+/**
+ * Type guard checking whether a value is an exact supported `Language` literal.
+ *
+ * @param value - Unknown value to test.
+ * @returns `true` when `value` is `"English"`, `"Hindi"`, or `"Marathi"`.
+ */
 export function isSupportedLanguage(value: unknown): value is Language {
   return value === "English" || value === "Hindi" || value === "Marathi";
 }
 
+/**
+ * Returns the localized native script label for a `Language` code.
+ *
+ * @param lang - Supported `Language`.
+ * @returns Native display label (`English`, `हिंदी`, or `मराठी`).
+ */
 export function getLanguageNativeLabel(lang: Language): string {
   return (
     SUPPORTED_LANGUAGES.find((entry) => entry.code === lang)?.nativeLabel ??
@@ -951,18 +780,36 @@ export function getLanguageNativeLabel(lang: Language): string {
 
 const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
 
+/**
+ * Converts Devanagari digits (`०–९`) in a string to ASCII digits (`0–9`).
+ *
+ * @param input - String potentially containing Devanagari numerals.
+ * @returns String with ASCII digits.
+ */
 export function toAsciiDigits(input: string): string {
   return input.replace(/[०-९]/g, (digit) =>
     String(digit.charCodeAt(0) - 0x0966)
   );
 }
 
+/**
+ * Converts ASCII digits (`0–9`) in a string to Devanagari digits (`०–९`).
+ *
+ * @param input - String potentially containing ASCII numerals.
+ * @returns String with Devanagari digits.
+ */
 export function toDevanagariDigits(input: string): string {
   return input.replace(/[0-9]/g, (digit) => DEVANAGARI_DIGITS[Number(digit)]);
 }
 
 const INS_PREFIX_PATTERN = /^(?:INS|E|आईएनएस|आयएनएस)[\s-]*/i;
 
+/**
+ * Formats an additive code into canonical English `"INS <number>"` notation.
+ *
+ * @param code - Raw additive code string (e.g., `"E211"`, `"INS 500(ii)"`, `"३२२"`).
+ * @returns Canonical `"INS ..."` string when numeric/prefixed, or normalized input.
+ */
 export function formatOfficialInsCode(code: string): string {
   const trimmed = code.trim();
   if (!trimmed) return trimmed;
@@ -974,6 +821,13 @@ export function formatOfficialInsCode(code: string): string {
   return `INS ${body}`;
 }
 
+/**
+ * Formats an INS additive code for display in the requested target language.
+ *
+ * @param code - Raw additive code string.
+ * @param language - Target UI language (`English`, `Hindi`, or `Marathi`).
+ * @returns Localized INS badge label (e.g., `"आईएनएस २११"` for Hindi).
+ */
 export function formatLocalizedInsCode(
   code: string,
   language: Language

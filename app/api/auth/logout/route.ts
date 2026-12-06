@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildSessionCookieOptions, SESSION_COOKIE_NAME } from "@/lib/auth";
 
+/**
+ * Signs out the current user by expiring the HTTP-only session cookie
+ * and disabling browser caching on the response.
+ *
+ * @param req - Incoming `POST` logout request.
+ * @returns JSON `{ ok: true }` (`200`).
+ */
 export async function POST(req: NextRequest) {
   const response = NextResponse.json(
     { ok: true },

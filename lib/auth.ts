@@ -2,10 +2,32 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { NextRequest } from "next/server";
+import {
+  ACCOUNT_COOKIE_NAME,
+  MIN_FULL_NAME_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+} from "@/lib/constants";
+import type {
+  CreateUserParams,
+  CreateUserResult,
+  SessionPayload,
+  SessionUser,
+  StoredUser,
+} from "@/lib/types";
 
-export const SESSION_COOKIE_NAME = "labellens_session";
-export const ACCOUNT_COOKIE_NAME = "labellens_account";
-export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
+export {
+  ACCOUNT_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+} from "@/lib/constants";
+export type {
+  CreateUserParams,
+  CreateUserResult,
+  SessionUser,
+  StoredUser,
+} from "@/lib/types";
 
 const USERS_FILE_PATH = path.join(process.cwd(), "data", "users.json");
 const TMP_USERS_FILE_PATH = path.join("/tmp", "labellens-users.json");
@@ -14,26 +36,6 @@ const memoryUsersStore = new Map<string, StoredUser>();
 
 function getAuthSecret(): string {
   return process.env.AUTH_SECRET || "labellens-clinical-auth-secret-2026";
-}
-
-export interface StoredUser {
-  id: string;
-  fullName: string;
-  email: string;
-  passwordHash?: string;
-  authProvider?: "local";
-  createdAt: string;
-}
-
-export interface SessionUser {
-  id: string;
-  fullName: string;
-  email: string;
-}
-
-interface SessionPayload extends SessionUser {
-  iat: number;
-  exp: number;
 }
 
 let writeQueue: Promise<unknown> = Promise.resolve();
@@ -60,15 +62,7 @@ async function readUsersFromPath(filePath: string): Promise<StoredUser[]> {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw) as unknown;
     return Array.isArray(parsed) ? (parsed as StoredUser[]) : [];
-  } catch (err: unknown) {
-    if (
-      typeof err === "object" &&
-      err !== null &&
-      "code" in err &&
-      (err as { code?: unknown }).code === "ENOENT"
-    ) {
-      return [];
-    }
+  } catch {
     return [];
   }
 }
@@ -126,17 +120,35 @@ async function writeUsersUnsafe(users: StoredUser[]): Promise<void> {
   }
 }
 
+/**
+ * Normalizes an email address by trimming whitespace and converting to lowercase.
+ *
+ * @param email - Raw user email input.
+ * @returns Normalized email string.
+ */
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/**
+ * Validates whether an email string matches a standard `local@domain.tld` format.
+ *
+ * @param email - Email address string to validate.
+ * @returns `true` if the email format is valid.
+ */
 export function isValidEmail(email: string): boolean {
   return EMAIL_REGEX.test(normalizeEmail(email));
 }
 
+/**
+ * Checks password length and character diversity requirements.
+ *
+ * @param password - Plaintext password candidate.
+ * @returns Validation error message, or `null` when the password meets requirements.
+ */
 export function validatePasswordStrength(password: string): string | null {
-  if (password.length < 8) {
-    return "Password must be at least 8 characters long.";
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`;
   }
   if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
     return "Password must contain at least 1 letter and 1 number.";
@@ -144,12 +156,25 @@ export function validatePasswordStrength(password: string): string | null {
   return null;
 }
 
+/**
+ * Hashes a plaintext password using `crypto.scryptSync` with a random 16-byte salt.
+ *
+ * @param password - Plaintext password to hash.
+ * @returns Colon-delimited `salt:derivedKeyHex` string.
+ */
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const derivedKey = crypto.scryptSync(password, salt, 64).toString("hex");
   return `${salt}:${derivedKey}`;
 }
 
+/**
+ * Verifies a plaintext password against a stored `salt:derivedKeyHex` scrypt hash.
+ *
+ * @param password - Plaintext password supplied during login.
+ * @param storedHash - Persisted password hash string.
+ * @returns `true` if the password matches the stored hash.
+ */
 export function verifyPassword(
   password: string,
   storedHash: string | undefined
@@ -172,6 +197,12 @@ export function verifyPassword(
   }
 }
 
+/**
+ * Signs an authenticated session token containing user identity and expiration timestamps.
+ *
+ * @param user - Authenticated session user summary.
+ * @returns Base64url-encoded payload and HMAC-SHA256 signature separated by `.`.
+ */
 export function signSessionToken(user: SessionUser): string {
   const nowSec = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
@@ -193,6 +224,12 @@ export function signSessionToken(user: SessionUser): string {
   return `${encodedPayload}.${signature}`;
 }
 
+/**
+ * Verifies a signed session token's HMAC signature and expiration timestamp.
+ *
+ * @param token - Session cookie value.
+ * @returns Decoded `SessionUser` if valid and unexpired; otherwise `null`.
+ */
 export function verifySessionToken(
   token: string | undefined | null
 ): SessionUser | null {
@@ -245,11 +282,23 @@ export function verifySessionToken(
   }
 }
 
+/**
+ * Reads and verifies the session cookie from an incoming `NextRequest`.
+ *
+ * @param req - Incoming Next.js request.
+ * @returns Authenticated `SessionUser` or `null`.
+ */
 export function getSessionUserFromRequest(req: NextRequest): SessionUser | null {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   return verifySessionToken(token);
 }
 
+/**
+ * Builds cookie attributes for storing the HTTP-only session token.
+ *
+ * @param _req - Optional request reference (reserved for future host-aware overrides).
+ * @returns Cookie configuration object for `NextResponse.cookies.set`.
+ */
 export function buildSessionCookieOptions(_req?: NextRequest) {
   void _req;
   return {
@@ -262,6 +311,12 @@ export function buildSessionCookieOptions(_req?: NextRequest) {
   };
 }
 
+/**
+ * Signs a fallback account record cookie used when serverless file storage resets.
+ *
+ * @param user - Stored user record including hashed password.
+ * @returns Signed `payload.signature` cookie string.
+ */
 export function signAccountToken(user: StoredUser): string {
   const encodedPayload = Buffer.from(JSON.stringify(user), "utf8").toString(
     "base64url"
@@ -273,6 +328,12 @@ export function signAccountToken(user: StoredUser): string {
   return `${encodedPayload}.${signature}`;
 }
 
+/**
+ * Verifies and decodes a signed fallback account token.
+ *
+ * @param token - Account cookie value.
+ * @returns Verified `StoredUser` record, or `null` if invalid or tampered.
+ */
 export function verifyAccountToken(
   token: string | undefined | null
 ): StoredUser | null {
@@ -327,6 +388,11 @@ export function verifyAccountToken(
   }
 }
 
+/**
+ * Builds cookie attributes for the signed fallback account cookie.
+ *
+ * @returns Cookie configuration object for `NextResponse.cookies.set`.
+ */
 export function buildAccountCookieOptions() {
   return {
     name: ACCOUNT_COOKIE_NAME,
@@ -338,6 +404,12 @@ export function buildAccountCookieOptions() {
   };
 }
 
+/**
+ * Looks up a persisted user by normalized email across disk, `/tmp`, and memory stores.
+ *
+ * @param email - User email address to search for.
+ * @returns Matching `StoredUser` or `null`.
+ */
 export async function findUserByEmail(
   email: string
 ): Promise<StoredUser | null> {
@@ -346,22 +418,21 @@ export async function findUserByEmail(
   return users.find((u) => u.email === normalized) ?? null;
 }
 
-export async function createUser(params: {
-  fullName: string;
-  email: string;
-  password: string;
-}): Promise<{
-  user?: SessionUser;
-  storedUser?: StoredUser;
-  error?: string;
-  status?: number;
-}> {
+/**
+ * Validates and creates a new local user account under a serialized write lock.
+ *
+ * @param params - Registration details (`fullName`, `email`, `password`).
+ * @returns Created user summary + stored record, or validation/conflict error details.
+ */
+export async function createUser(
+  params: CreateUserParams
+): Promise<CreateUserResult> {
   const fullName = params.fullName.trim();
   const email = normalizeEmail(params.email);
 
-  if (fullName.length < 2) {
+  if (fullName.length < MIN_FULL_NAME_LENGTH) {
     return {
-      error: "Full name must be at least 2 characters long.",
+      error: `Full name must be at least ${MIN_FULL_NAME_LENGTH} characters long.`,
       status: 400,
     };
   }

@@ -1,20 +1,22 @@
 import type { NextRequest } from "next/server";
+import { RATE_LIMIT_MAX_BUCKETS } from "@/lib/constants";
+import type { RateLimitResult } from "@/lib/types";
+
+export type { RateLimitResult } from "@/lib/types";
 
 interface RateLimitBucket {
   timestamps: number[];
 }
 
 const buckets = new Map<string, RateLimitBucket>();
-const MAX_BUCKETS = 5000;
-
-export interface RateLimitResult {
-  allowed: boolean;
-  remaining: number;
-  retryAfterSeconds: number;
-}
 
 /**
  * Sliding-window in-memory rate limiter for auth and API endpoints.
+ *
+ * @param key - Unique bucket identifier (e.g., `analyze:<userId>` or `login:<ip>:<email>`).
+ * @param maxRequests - Maximum allowed requests within `windowMs`.
+ * @param windowMs - Sliding window duration in milliseconds.
+ * @returns Whether the request is allowed, remaining quota, and retry delay in seconds.
  */
 export function checkRateLimit(
   key: string,
@@ -24,7 +26,7 @@ export function checkRateLimit(
   const now = Date.now();
   const windowStart = now - windowMs;
 
-  if (buckets.size > MAX_BUCKETS) {
+  if (buckets.size > RATE_LIMIT_MAX_BUCKETS) {
     for (const [k, b] of buckets.entries()) {
       const fresh = b.timestamps.filter((t) => t > windowStart);
       if (fresh.length === 0) {
@@ -62,6 +64,12 @@ export function checkRateLimit(
   };
 }
 
+/**
+ * Extracts the client IP address from forwarded request headers.
+ *
+ * @param req - Incoming Next.js request.
+ * @returns Best-effort client IP string or `"local"` when unavailable.
+ */
 export function getClientIp(req: NextRequest): string {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
@@ -74,7 +82,10 @@ export function getClientIp(req: NextRequest): string {
 }
 
 /**
- * Validates same-origin requests on state-changing HTTP methods when an Origin header is supplied.
+ * Validates same-origin requests on state-changing HTTP methods when an `Origin` header is supplied.
+ *
+ * @param req - Incoming Next.js request.
+ * @returns `true` if `Origin` is absent or matches the request host; otherwise `false`.
  */
 export function verifySameOrigin(req: NextRequest): boolean {
   const origin = req.headers.get("origin");

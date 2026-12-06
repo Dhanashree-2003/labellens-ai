@@ -1,31 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
 import { getSessionUserFromRequest } from "@/lib/auth";
+import {
+  ANALYZE_RATE_LIMIT_MAX,
+  ANALYZE_RATE_LIMIT_WINDOW_MS,
+  ANALYZE_RETRY_DELAYS_MS,
+  GEMINI_MODEL_NAME,
+  HEALTH_PROFILES,
+} from "@/lib/constants";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { validateUploadedImage } from "@/lib/upload-security";
 import {
   isServiceUnavailableError,
   parseRateLimitError,
 } from "@/lib/gemini-errors";
-import {
-  evaluateClinicalRules,
-  type RawNutritionPer100g,
-} from "@/lib/fssaiClinicalEngine";
+import { evaluateClinicalRules } from "@/lib/fssaiClinicalEngine";
 import { localizeProlongedUseOutput } from "@/lib/prolongedUseI18n";
-import {
-  normalizeLanguage,
-  UI_TEXT,
-  type HealthProfile,
-  type Language,
-} from "@/lib/i18n";
+import { normalizeLanguage, UI_TEXT } from "@/lib/i18n";
+import type {
+  ApiErrorPayload,
+  GeminiRawAnalysisPayload,
+  HealthProfile,
+  Language,
+  RawNutritionPer100g,
+} from "@/lib/types";
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
   httpOptions: { apiVersion: "v1beta" },
 });
-
-const MODEL_NAME = "gemini-3.5-flash-lite";
-const RETRY_DELAYS_MS = [1000, 2000, 3000] as const;
 
 type ContentPart =
   | { inlineData: { data: string; mimeType: string } }
@@ -264,20 +267,12 @@ function extractFirstJsonObject(rawText: string): string {
   return "{}";
 }
 
-const VALID_HEALTH_PROFILES: readonly HealthProfile[] = [
-  "General",
-  "Diabetic",
-  "Low Sodium",
-  "Gym / High Protein",
-  "Kids-Safe",
-];
-
 function parseHealthProfiles(persona: string): HealthProfile[] {
   const matched = persona
     .split(",")
     .map((part) => part.trim())
     .filter((part): part is HealthProfile =>
-      (VALID_HEALTH_PROFILES as readonly string[]).includes(part)
+      (HEALTH_PROFILES as readonly string[]).includes(part)
     );
   return matched.length > 0 ? matched : ["General"];
 }
@@ -301,10 +296,10 @@ async function generateAnalysisWithRetry(parts: ContentPart[]) {
     responseSchema,
   };
 
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+  for (let attempt = 0; attempt <= ANALYZE_RETRY_DELAYS_MS.length; attempt++) {
     try {
       return await ai.models.generateContent({
-        model: MODEL_NAME,
+        model: GEMINI_MODEL_NAME,
         contents: [
           {
             role: "user",
@@ -314,14 +309,14 @@ async function generateAnalysisWithRetry(parts: ContentPart[]) {
         config: requestConfig,
       });
     } catch (error: unknown) {
-      if (!isServiceUnavailableError(error) || attempt >= RETRY_DELAYS_MS.length) {
+      if (
+        !isServiceUnavailableError(error) ||
+        attempt >= ANALYZE_RETRY_DELAYS_MS.length
+      ) {
         throw error;
       }
 
-      const delayMs = RETRY_DELAYS_MS[attempt];
-      console.warn(
-        `[analyze] ${MODEL_NAME} returned 503/UNAVAILABLE (retry ${attempt + 1}/${RETRY_DELAYS_MS.length}); retrying in ${delayMs}ms.`
-      );
+      const delayMs = ANALYZE_RETRY_DELAYS_MS[attempt];
       await sleep(delayMs);
     }
   }
@@ -329,47 +324,75 @@ async function generateAnalysisWithRetry(parts: ContentPart[]) {
   throw new Error("Failed to analyze label");
 }
 
+/**
+ * Analyzes uploaded back-of-pack (and optional front-of-pack) food label photos
+ * using Gemini multimodal OCR combined with the deterministic FSSAI/ICMR-NIN clinical engine.
+ *
+ * @param req - Authenticated multipart `POST` request containing `image`, optional `frontImage`, `persona`, and `language`.
+ * @returns JSON audit report with deterministic score, warnings, additives, and localized organ-impact projections, or typed `ApiErrorPayload`.
+ */
 export async function POST(req: NextRequest) {
   const sessionUser = getSessionUserFromRequest(req);
   if (!sessionUser) {
-    return NextResponse.json(
-      { error: "Authentication required. Please log in." },
-      { status: 401 }
-    );
+    const payload: ApiErrorPayload = {
+      error: "Authentication required. Please log in.",
+    };
+    return NextResponse.json(payload, { status: 401 });
   }
 
-  const userRate = checkRateLimit(`analyze:${sessionUser.id}`, 20, 60 * 1000);
+  const userRate = checkRateLimit(
+    `analyze:${sessionUser.id}`,
+    ANALYZE_RATE_LIMIT_MAX,
+    ANALYZE_RATE_LIMIT_WINDOW_MS
+  );
   if (!userRate.allowed) {
-    return NextResponse.json(
-      {
-        error: `Too many scan requests. Please wait ${userRate.retryAfterSeconds}s and retry.`,
-        code: "RATE_LIMITED",
-        retryAfterSeconds: userRate.retryAfterSeconds,
-      },
-      {
-        status: 429,
-        headers: { "Retry-After": String(userRate.retryAfterSeconds) },
-      }
-    );
+    const payload: ApiErrorPayload = {
+      error: `Too many scan requests. Please wait ${userRate.retryAfterSeconds}s and retry.`,
+      code: "RATE_LIMITED",
+      retryAfterSeconds: userRate.retryAfterSeconds,
+    };
+    return NextResponse.json(payload, {
+      status: 429,
+      headers: { "Retry-After": String(userRate.retryAfterSeconds) },
+    });
   }
 
   let language: Language = "English";
+  let formData: FormData;
   try {
-    const formData = await req.formData();
-    const file = formData.get("image") as File | null;
-    const frontFile = formData.get("frontImage") as File | null;
-    const persona = (formData.get("persona") as string) || "General";
-    const rawLanguage = (formData.get("language") as string) || "English";
+    formData = await req.formData();
+  } catch (error: unknown) {
+    console.error(
+      "[analyze] Invalid multipart payload:",
+      error instanceof Error ? error.message : "Unknown error"
+    );
+    const payload: ApiErrorPayload = {
+      error: "Invalid multipart form data payload.",
+    };
+    return NextResponse.json(payload, { status: 400 });
+  }
+
+  try {
+    const rawImageField = formData.get("image");
+    const rawFrontField = formData.get("frontImage");
+    const file = rawImageField instanceof File ? rawImageField : null;
+    const frontFile = rawFrontField instanceof File ? rawFrontField : null;
+    const rawPersona = formData.get("persona");
+    const persona =
+      typeof rawPersona === "string" && rawPersona.trim()
+        ? rawPersona
+        : "General";
+    const rawLanguageField = formData.get("language");
+    const rawLanguage =
+      typeof rawLanguageField === "string" ? rawLanguageField : "English";
     language = normalizeLanguage(rawLanguage);
 
     const langDirective = PROMPT_LANGUAGE_DIRECTIVE[language];
     const apiErrors = API_ERROR_MESSAGES[language];
 
     if (!file) {
-      return NextResponse.json(
-        { error: apiErrors.missingImage },
-        { status: 400 }
-      );
+      const payload: ApiErrorPayload = { error: apiErrors.missingImage };
+      return NextResponse.json(payload, { status: 400 });
     }
 
     const bytes = await file.arrayBuffer();
@@ -466,16 +489,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanedJsonText = extractFirstJsonObject(response.text || "{}");
-    const parsed = JSON.parse(cleanedJsonText) as {
-      rawNutritionPer100g?: Record<string, unknown>;
-      rawIngredients?: unknown;
-      frontClaims?: unknown;
-      hasFrontClaims?: unknown;
-      ingredients?: Array<{ name?: string }>;
-      decodedInsCodes?: Array<{ code?: string }>;
-      hiddenSugarCount?: number;
-      [key: string]: unknown;
-    };
+    const parsed = JSON.parse(cleanedJsonText) as GeminiRawAnalysisPayload;
 
     const rawNutritionObj = parsed.rawNutritionPer100g ?? {};
     const nutritionPer100g: RawNutritionPer100g = {
@@ -584,40 +598,35 @@ export async function POST(req: NextRequest) {
       indexedAdditiveCount: clinical.indexedAdditiveCount,
     });
   } catch (error: unknown) {
-    console.error("Analyze error:", error);
+    const errorMessage =
+      error instanceof Error ? error.message : "Unknown error";
+    console.error("[analyze] Analyze error:", errorMessage);
+
     const rateLimit = parseRateLimitError(error);
     if (rateLimit.isRateLimited) {
-      return NextResponse.json(
-        {
-          error: UI_TEXT[language].errors.rateLimited(
-            rateLimit.retryAfterSeconds
-          ),
-          code: "RATE_LIMITED",
-          retryAfterSeconds: rateLimit.retryAfterSeconds,
-        },
-        {
-          status: 429,
-          headers: rateLimit.retryAfterSeconds
-            ? { "Retry-After": String(rateLimit.retryAfterSeconds) }
-            : undefined,
-        }
-      );
+      const payload: ApiErrorPayload = {
+        error: UI_TEXT[language].errors.rateLimited(rateLimit.retryAfterSeconds),
+        code: "RATE_LIMITED",
+        retryAfterSeconds: rateLimit.retryAfterSeconds,
+      };
+      return NextResponse.json(payload, {
+        status: 429,
+        headers: rateLimit.retryAfterSeconds
+          ? { "Retry-After": String(rateLimit.retryAfterSeconds) }
+          : undefined,
+      });
     }
     if (isServiceUnavailableError(error)) {
-      return NextResponse.json(
-        {
-          error: UI_TEXT[language].errors.serviceUnavailable,
-          code: "UNAVAILABLE",
-        },
-        { status: 503 }
-      );
+      const payload: ApiErrorPayload = {
+        error: UI_TEXT[language].errors.serviceUnavailable,
+        code: "UNAVAILABLE",
+      };
+      return NextResponse.json(payload, { status: 503 });
     }
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Failed to analyze label",
-      },
-      { status: 500 }
-    );
+    const payload: ApiErrorPayload = {
+      error:
+        error instanceof Error ? error.message : "Failed to analyze label",
+    };
+    return NextResponse.json(payload, { status: 500 });
   }
 }
