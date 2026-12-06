@@ -123,7 +123,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-x-clip ambient-mesh-bg text-slate-900 font-sans">
+    <div className="relative flex min-h-dvh flex-col overflow-x-hidden ambient-mesh-bg text-slate-900 font-sans">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 clinical-dot-grid"
@@ -147,8 +147,8 @@ export default function LoginPage() {
             <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-teal-700 text-white ring-1 ring-inset ring-white/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_16px_-4px_rgba(16,185,129,0.4)]">
               <ScanLine className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
             </div>
-            <div>
-              <span className="font-display text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
+            <div className="min-w-0">
+              <span className="font-display block truncate text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
                 LabelLens{" "}
                 <span className="bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
                   AI
@@ -170,7 +170,7 @@ export default function LoginPage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:py-12">
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center justify-center overflow-x-hidden px-4 py-8 sm:px-6 lg:py-12">
         <div className="grid w-full items-stretch gap-8 lg:grid-cols-2 lg:gap-10">
           {/* Left Deep Emerald-Slate Showcase Card (Desktop) */}
           <section className="relative hidden overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-emerald-950 to-teal-950 p-8 text-white shadow-[0_24px_60px_-15px_rgba(6,78,59,0.45)] ring-1 ring-white/10 lg:flex lg:flex-col lg:justify-between xl:p-10 animate-stagger-in">
@@ -252,7 +252,7 @@ export default function LoginPage() {
           </section>
 
           {/* Right Auth Column (Centered Glass Card on Mobile & Desktop) */}
-          <div className="mx-auto flex w-full max-w-md flex-col justify-center animate-stagger-in delay-75">
+          <div className="mx-auto flex w-full min-w-0 max-w-md flex-col justify-center animate-stagger-in delay-75">
             {/* Compact Mobile Header & Feature Pills */}
             <div className="mb-4 rounded-2xl border border-emerald-200/80 bg-white/85 px-4 py-3 text-center shadow-xs backdrop-blur-md">
               <div className="mb-1.5 flex justify-center lg:hidden">

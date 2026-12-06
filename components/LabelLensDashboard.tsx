@@ -913,7 +913,7 @@ export default function LabelLensDashboard({
   );
 
   return (
-    <div className="relative min-h-screen ambient-mesh-bg text-slate-900 font-sans">
+    <div className="relative min-h-screen overflow-x-hidden lg:overflow-x-clip ambient-mesh-bg text-slate-900 font-sans">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 clinical-dot-grid"
@@ -987,8 +987,8 @@ export default function LabelLensDashboard({
             )}
           </div>
 
-          <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end">
-            <div className="flex w-full justify-center md:w-auto md:justify-end">
+          <div className="flex w-full min-w-0 items-center justify-between gap-2 md:w-auto md:justify-end">
+            <div className="flex w-full min-w-0 max-w-full justify-center md:w-auto md:justify-end">
               <LanguageSelectorBar
                 activeLanguage={language}
                 label={t.header.languageLabel}
@@ -1035,7 +1035,7 @@ export default function LabelLensDashboard({
       </header>
 
       <main
-        className={`relative z-10 mx-auto max-w-7xl overflow-x-clip px-4 py-6 sm:px-6 sm:py-8 lg:py-10 ${
+        className={`relative z-10 mx-auto w-full max-w-7xl overflow-x-hidden lg:overflow-x-clip px-4 py-6 sm:px-6 sm:py-8 lg:py-10 ${
           showStickyMobileAnalyze ? "pb-24 md:pb-10" : ""
         }`}
       >
@@ -1063,7 +1063,7 @@ export default function LabelLensDashboard({
         {/* Widescreen Split Studio */}
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Left Sticky Scanner Dock */}
-          <div className="lg:col-span-5 lg:sticky lg:top-22 lg:max-h-[calc(100vh-6.25rem)] lg:overflow-y-auto pr-1 space-y-4">
+          <div className="min-w-0 lg:col-span-5 lg:sticky lg:top-22 lg:max-h-[calc(100vh-6.25rem)] lg:overflow-y-auto lg:pr-1 space-y-4">
             <section className="clinical-card rounded-3xl p-4 sm:p-5 animate-stagger-in delay-75">
             {/* 1. Multi-Select Health Profile Selector */}
             <div className="mb-4">
@@ -1120,7 +1120,7 @@ export default function LabelLensDashboard({
                 type="button"
                 aria-expanded={showClaimInput}
                 onClick={() => setShowClaimInput((prev) => !prev)}
-                className="inline-flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50/40 sm:w-auto sm:text-sm"
+                className="inline-flex min-h-[44px] w-full max-w-full items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50/40 sm:w-auto sm:text-sm"
               >
                 <span>{t.claimInput.toggleButton}</span>
                 {showClaimInput ? (
@@ -1560,7 +1560,7 @@ export default function LabelLensDashboard({
           </div>
 
           {/* Right Clinical Intelligence Feed */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="min-w-0 lg:col-span-7 space-y-6">
             {!result ? (
               <div className="hidden lg:block clinical-card rounded-3xl p-7 animate-stagger-in delay-150">
                 <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">

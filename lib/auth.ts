@@ -29,10 +29,23 @@ export type {
   StoredUser,
 } from "@/lib/types";
 
-const USERS_FILE_PATH = path.join(process.cwd(), "data", "users.json");
-const TMP_USERS_FILE_PATH = path.join("/tmp", "labellens-users.json");
+const DEFAULT_USERS_FILE_PATH = path.join(process.cwd(), "data", "users.json");
+const VERCEL_USERS_FILE_PATH = "/tmp/users.json";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const memoryUsersStore = new Map<string, StoredUser>();
+
+/**
+ * Resolves the writable user store file path based on runtime environment.
+ * Uses `/tmp/users.json` in Vercel serverless functions (`VERCEL=1`) where
+ * the bundled `data/users.json` directory is read-only.
+ *
+ * @returns Absolute path to the JSON user store file.
+ */
+export function getUsersFilePath(): string {
+  return process.env.VERCEL === "1"
+    ? VERCEL_USERS_FILE_PATH
+    : DEFAULT_USERS_FILE_PATH;
+}
 
 function getAuthSecret(): string {
   return process.env.AUTH_SECRET || "labellens-clinical-auth-secret-2026";
@@ -57,25 +70,52 @@ function isReadOnlyFsError(err: unknown): boolean {
   return code === "EROFS" || code === "EACCES" || code === "EPERM";
 }
 
+function isFileNotFoundError(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: unknown }).code === "ENOENT"
+  );
+}
+
+async function ensureUsersFileExists(filePath: string): Promise<void> {
+  try {
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, "[]\n", { encoding: "utf8", flag: "wx" });
+  } catch (err: unknown) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: unknown }).code === "EEXIST"
+    ) {
+      return;
+    }
+    if (isReadOnlyFsError(err)) {
+      return;
+    }
+  }
+}
+
 async function readUsersFromPath(filePath: string): Promise<StoredUser[]> {
   try {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw) as unknown;
     return Array.isArray(parsed) ? (parsed as StoredUser[]) : [];
-  } catch {
+  } catch (err: unknown) {
+    if (isFileNotFoundError(err)) {
+      await ensureUsersFileExists(filePath);
+    }
     return [];
   }
 }
 
 async function readUsersUnsafe(): Promise<StoredUser[]> {
   const merged = new Map<string, StoredUser>();
-  const bundledUsers = await readUsersFromPath(USERS_FILE_PATH);
-  for (const user of bundledUsers) {
-    if (user?.email) merged.set(normalizeEmail(user.email), user);
-  }
-
-  const tmpUsers = await readUsersFromPath(TMP_USERS_FILE_PATH);
-  for (const user of tmpUsers) {
+  const targetPath = getUsersFilePath();
+  const storedUsers = await readUsersFromPath(targetPath);
+  for (const user of storedUsers) {
     if (user?.email) merged.set(normalizeEmail(user.email), user);
   }
 
@@ -94,26 +134,24 @@ async function writeUsersUnsafe(users: StoredUser[]): Promise<void> {
   }
 
   const serialized = `${JSON.stringify(users, null, 2)}\n`;
-
-  if (process.env.VERCEL === "1") {
-    try {
-      await fs.writeFile(TMP_USERS_FILE_PATH, serialized, "utf8");
-    } catch {
-      // Ephemeral /tmp fallback is optional because memoryUsersStore + signed cookie handle persistence
-    }
-    return;
-  }
+  const targetPath = getUsersFilePath();
 
   try {
-    await fs.mkdir(path.dirname(USERS_FILE_PATH), { recursive: true });
-    await fs.writeFile(USERS_FILE_PATH, serialized, "utf8");
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    await fs.writeFile(targetPath, serialized, "utf8");
   } catch (err: unknown) {
-    if (isReadOnlyFsError(err)) {
+    if (isReadOnlyFsError(err) && targetPath !== VERCEL_USERS_FILE_PATH) {
       try {
-        await fs.writeFile(TMP_USERS_FILE_PATH, serialized, "utf8");
+        await fs.mkdir(path.dirname(VERCEL_USERS_FILE_PATH), {
+          recursive: true,
+        });
+        await fs.writeFile(VERCEL_USERS_FILE_PATH, serialized, "utf8");
       } catch {
         // Ignore read-only filesystem errors; memoryUsersStore + signed cookie remain active
       }
+      return;
+    }
+    if (isReadOnlyFsError(err)) {
       return;
     }
     throw err;

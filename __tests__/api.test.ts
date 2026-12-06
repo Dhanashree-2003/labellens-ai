@@ -1,5 +1,12 @@
+import fs from "node:fs/promises";
 import { NextRequest } from "next/server";
-import { signAccountToken, signSessionToken, SESSION_COOKIE_NAME, ACCOUNT_COOKIE_NAME } from "@/lib/auth";
+import {
+  ACCOUNT_COOKIE_NAME,
+  getUsersFilePath,
+  SESSION_COOKIE_NAME,
+  signAccountToken,
+  signSessionToken,
+} from "@/lib/auth";
 
 const { generateContentMock, googleGenAIConstructorMock } = vi.hoisted(() => {
   const generateContent = vi.fn();
@@ -475,6 +482,41 @@ describe("Auth API routes (/api/auth/register, /login, /me, /logout)", () => {
 
   afterAll(() => {
     process.env.VERCEL = originalVercel;
+  });
+
+  it("uses /tmp/users.json and auto-creates it on ENOENT when VERCEL === '1'", async () => {
+    process.env.VERCEL = "1";
+    expect(getUsersFilePath()).toBe("/tmp/users.json");
+
+    const writeSpy = vi.mocked(fs.writeFile);
+    writeSpy.mockClear();
+
+    const ip = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
+    const regRes = await registerPost(
+      createJsonRequest(
+        "http://localhost/api/auth/register",
+        {
+          fullName: "Vercel Test User",
+          email: `vercel.${Date.now()}@example.com`,
+          password: "Password123",
+        },
+        { ip }
+      )
+    );
+    expect(regRes.status).toBe(201);
+    expect(writeSpy).toHaveBeenCalledWith(
+      "/tmp/users.json",
+      "[]\n",
+      expect.objectContaining({ encoding: "utf8", flag: "wx" })
+    );
+    expect(writeSpy).toHaveBeenCalledWith(
+      "/tmp/users.json",
+      expect.stringContaining("Vercel Test User"),
+      "utf8"
+    );
+
+    delete process.env.VERCEL;
+    expect(getUsersFilePath()).toMatch(/data[\\/]users\.json$/);
   });
 
   it("registers a new user, rejects duplicates/invalid input, logs in, reads /me, and logs out", async () => {
