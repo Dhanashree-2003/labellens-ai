@@ -39,14 +39,16 @@ import {
   PENALTY_TOP3_SUGAR_GENERAL,
   PENALTY_TRANS_FAT,
   REFINED_FLOUR_PATTERN,
+  RESIDUAL_DOWNGRADE_MIN_SCORE,
   SALT_EQUIVALENT_MULTIPLIER,
   SAT_FAT_HIGH_HEART_G,
   SAT_FAT_THRESHOLD_GENERAL_G,
   SAT_FAT_THRESHOLD_KIDS_G,
   SCORE_MAX,
   SCORE_MIN,
-  SODIUM_ELEVATED_GENERAL_MG,
   SODIUM_HEAVY_CODES,
+  SODIUM_ORGAN_IMPACT_GENERAL_MG,
+  SODIUM_ORGAN_IMPACT_LOW_SODIUM_MG,
   SODIUM_THRESHOLD_GENERAL_MG,
   SODIUM_THRESHOLD_STRICT_MG,
   SUGAR_DIABETIC_CAUTION_G,
@@ -380,203 +382,8 @@ export function evaluateClinicalRules(
     category: "baseline",
   });
 
-  // 1. FSSAI / ICMR-NIN Red-Hexagon HFSS Nutrient Triggers
-  const hfssHexagonWarnings: HfssHexagonWarning[] = [];
-
-  const sugarThreshold =
-    isDiabetic || isKidsSafe
-      ? SUGAR_THRESHOLD_STRICT_G
-      : SUGAR_THRESHOLD_GENERAL_G;
-  const sugarProfileTag = isDiabetic
-    ? "Diabetic"
-    : isKidsSafe
-      ? "Kids-Safe"
-      : "FSSAI/ICMR-NIN";
-
-  const measuredSugarForRules =
-    typeof nutritionPer100g.total_sugar_g === "number" &&
-    Number.isFinite(nutritionPer100g.total_sugar_g)
-      ? nutritionPer100g.total_sugar_g
-      : typeof nutritionPer100g.added_sugar_g === "number" &&
-          Number.isFinite(nutritionPer100g.added_sugar_g)
-        ? nutritionPer100g.added_sugar_g
-        : null;
-
-  if (measuredSugarForRules !== null) {
-    const sugarVal = measuredSugarForRules;
-    if (sugarVal > sugarThreshold) {
-      hfssHexagonWarnings.push({
-        type: "HIGH IN TOTAL SUGAR",
-        measuredValue: `${sugarVal}g/100g`,
-        thresholdValue: `> ${sugarThreshold}g/100g`,
-        profileTriggered: sugarProfileTag,
-      });
-      const penalty =
-        isDiabetic || isKidsSafe ? PENALTY_SUGAR_STRICT : PENALTY_SUGAR_GENERAL;
-      score += penalty;
-      ruleAuditTrail.push({
-        rule: "HFSS Total Sugar Check",
-        detail: `${sugarVal}g/100g vs ${sugarProfileTag} limit <= ${sugarThreshold}g/100g (EXCEEDED)`,
-        pointsDelta: penalty,
-        category: "hfss",
-      });
-    } else if (isDiabetic && sugarVal > SUGAR_DIABETIC_CAUTION_G) {
-      score += PENALTY_SUGAR_DIABETIC_CAUTION;
-      ruleAuditTrail.push({
-        rule: "HFSS Total Sugar Check (Diabetic Caution)",
-        detail: `${sugarVal}g/100g vs ideal Diabetic limit <= ${SUGAR_DIABETIC_CAUTION_G}g/100g (HFSS limit <= ${sugarThreshold}g/100g)`,
-        pointsDelta: PENALTY_SUGAR_DIABETIC_CAUTION,
-        category: "hfss",
-      });
-    } else {
-      ruleAuditTrail.push({
-        rule: "HFSS Total Sugar Check",
-        detail: `${sugarVal}g/100g vs ${sugarProfileTag} limit <= ${sugarThreshold}g/100g (Within limit)`,
-        pointsDelta: 0,
-        category: "hfss",
-      });
-    }
-  } else {
-    ruleAuditTrail.push({
-      rule: "HFSS Total Sugar Check",
-      detail: `Not listed on Nutrition Facts table (${sugarProfileTag} limit <= ${sugarThreshold}g/100g)`,
-      pointsDelta: 0,
-      category: "hfss",
-    });
-  }
-
-  const sodiumThreshold =
-    isLowSodium || isKidsSafe
-      ? SODIUM_THRESHOLD_STRICT_MG
-      : SODIUM_THRESHOLD_GENERAL_MG;
-  const sodiumProfileTag = isLowSodium
-    ? "Low Sodium"
-    : isKidsSafe
-      ? "Kids-Safe"
-      : "FSSAI/ICMR-NIN";
-  const thresholdSalt = (
-    (sodiumThreshold * SALT_EQUIVALENT_MULTIPLIER) /
-    1000
-  ).toFixed(2);
-
-  if (
-    typeof nutritionPer100g.sodium_mg === "number" &&
-    Number.isFinite(nutritionPer100g.sodium_mg)
-  ) {
-    const sodiumVal = nutritionPer100g.sodium_mg;
-    const saltEquiv = (
-      (sodiumVal * SALT_EQUIVALENT_MULTIPLIER) /
-      1000
-    ).toFixed(2);
-    if (sodiumVal > sodiumThreshold) {
-      hfssHexagonWarnings.push({
-        type: "HIGH IN SALT / SODIUM",
-        measuredValue: `${sodiumVal}mg sodium (${saltEquiv}g salt)/100g`,
-        thresholdValue: `> ${sodiumThreshold}mg (${thresholdSalt}g salt)/100g`,
-        profileTriggered: sodiumProfileTag,
-      });
-      const penalty =
-        isLowSodium || isKidsSafe
-          ? PENALTY_SODIUM_STRICT
-          : PENALTY_SODIUM_GENERAL;
-      score += penalty;
-      ruleAuditTrail.push({
-        rule: "HFSS Salt / Sodium Check",
-        detail: `${sodiumVal}mg/100g (${saltEquiv}g salt) vs ${sodiumProfileTag} limit <= ${sodiumThreshold}mg/100g (${thresholdSalt}g salt) (EXCEEDED)`,
-        pointsDelta: penalty,
-        category: "hfss",
-      });
-    } else {
-      ruleAuditTrail.push({
-        rule: "HFSS Salt / Sodium Check",
-        detail: `${sodiumVal}mg/100g (${saltEquiv}g salt) vs ${sodiumProfileTag} limit <= ${sodiumThreshold}mg/100g (${thresholdSalt}g salt) (Within limit)`,
-        pointsDelta: 0,
-        category: "hfss",
-      });
-    }
-  } else {
-    ruleAuditTrail.push({
-      rule: "HFSS Salt / Sodium Check",
-      detail: `Not listed on Nutrition Facts table (${sodiumProfileTag} limit <= ${sodiumThreshold}mg/100g)`,
-      pointsDelta: 0,
-      category: "hfss",
-    });
-  }
-
-  const satFatThreshold = isKidsSafe
-    ? SAT_FAT_THRESHOLD_KIDS_G
-    : SAT_FAT_THRESHOLD_GENERAL_G;
-  const satFatProfileTag = isKidsSafe ? "Kids-Safe" : "FSSAI/ICMR-NIN";
-
-  if (
-    typeof nutritionPer100g.saturated_fat_g === "number" &&
-    Number.isFinite(nutritionPer100g.saturated_fat_g)
-  ) {
-    const satFatVal = nutritionPer100g.saturated_fat_g;
-    if (satFatVal > satFatThreshold) {
-      hfssHexagonWarnings.push({
-        type: "HIGH IN SATURATED FAT",
-        measuredValue: `${satFatVal}g/100g`,
-        thresholdValue: `> ${satFatThreshold}g/100g`,
-        profileTriggered: satFatProfileTag,
-      });
-      const penalty = isKidsSafe ? PENALTY_SAT_FAT_KIDS : PENALTY_SAT_FAT_GENERAL;
-      score += penalty;
-      ruleAuditTrail.push({
-        rule: "HFSS Saturated Fat Check",
-        detail: `${satFatVal}g/100g vs ${satFatProfileTag} limit <= ${satFatThreshold}g/100g (EXCEEDED)`,
-        pointsDelta: penalty,
-        category: "hfss",
-      });
-    } else {
-      ruleAuditTrail.push({
-        rule: "HFSS Saturated Fat Check",
-        detail: `${satFatVal}g/100g vs ${satFatProfileTag} limit <= ${satFatThreshold}g/100g (Within limit)`,
-        pointsDelta: 0,
-        category: "hfss",
-      });
-    }
-  } else {
-    ruleAuditTrail.push({
-      rule: "HFSS Saturated Fat Check",
-      detail: `Not listed on Nutrition Facts table (${satFatProfileTag} limit <= ${satFatThreshold}g/100g)`,
-      pointsDelta: 0,
-      category: "hfss",
-    });
-  }
-
-  // 2. Trans Fat Check
-  if (
-    typeof nutritionPer100g.trans_fat_g === "number" &&
-    Number.isFinite(nutritionPer100g.trans_fat_g)
-  ) {
-    const transVal = nutritionPer100g.trans_fat_g;
-    if (transVal > TRANS_FAT_THRESHOLD_G) {
-      score += PENALTY_TRANS_FAT;
-      ruleAuditTrail.push({
-        rule: "FSSAI Trans Fat Check",
-        detail: `${transVal}g/100g vs FSSAI/ICMR-NIN limit <= ${TRANS_FAT_THRESHOLD_G}g/100g (EXCEEDED)`,
-        pointsDelta: PENALTY_TRANS_FAT,
-        category: "hfss",
-      });
-    } else {
-      ruleAuditTrail.push({
-        rule: "FSSAI Trans Fat Check",
-        detail: `${transVal}g/100g vs FSSAI/ICMR-NIN limit <= ${TRANS_FAT_THRESHOLD_G}g/100g (Within limit)`,
-        pointsDelta: 0,
-        category: "hfss",
-      });
-    }
-  } else {
-    ruleAuditTrail.push({
-      rule: "FSSAI Trans Fat Check",
-      detail: `Not listed on Nutrition Facts table (FSSAI/ICMR-NIN limit <= ${TRANS_FAT_THRESHOLD_G}g/100g)`,
-      pointsDelta: 0,
-      category: "hfss",
-    });
-  }
-
-  // 3. Unified Ingredient Scanner: Direct Sugars, Hidden Syrups, Palm Oil, Top-3 & Full Classification
+  // Scan ingredients first so HFSS sugar checks can distinguish intrinsic fruit/date sugars
+  // from added/refined sugars when `added_sugar_g` is declared per FSSAI rules.
   const directSugarsFound: DetectedSugarItem[] = [];
   const hiddenSugarsFound: DetectedSugarItem[] = [];
   const directSugarDedupe = new Set<string>();
@@ -723,6 +530,221 @@ export function evaluateClinicalRules(
       primaryRole: roles[0],
     });
   }
+
+  // 1. FSSAI / ICMR-NIN Red-Hexagon HFSS Nutrient Triggers
+  const hfssHexagonWarnings: HfssHexagonWarning[] = [];
+
+  const sugarThreshold =
+    isDiabetic || isKidsSafe
+      ? SUGAR_THRESHOLD_STRICT_G
+      : SUGAR_THRESHOLD_GENERAL_G;
+  const sugarProfileTag = isDiabetic
+    ? "Diabetic"
+    : isKidsSafe
+      ? "Kids-Safe"
+      : "FSSAI/ICMR-NIN";
+
+  const hasProvidedTotalSugar =
+    typeof nutritionPer100g.total_sugar_g === "number" &&
+    Number.isFinite(nutritionPer100g.total_sugar_g);
+  const hasProvidedAddedSugar =
+    typeof nutritionPer100g.added_sugar_g === "number" &&
+    Number.isFinite(nutritionPer100g.added_sugar_g);
+  const hasRefinedOrAddedSugarIngredients =
+    directSugarsFound.length > 0 || hiddenSugarsFound.length > 0;
+  const useAddedSugarForIntrinsicCheck =
+    !isDiabetic &&
+    !isKidsSafe &&
+    hasProvidedAddedSugar &&
+    !hasRefinedOrAddedSugarIngredients;
+
+  const measuredSugarForRules = useAddedSugarForIntrinsicCheck
+    ? (nutritionPer100g.added_sugar_g as number)
+    : hasProvidedTotalSugar
+      ? (nutritionPer100g.total_sugar_g as number)
+      : hasProvidedAddedSugar
+        ? (nutritionPer100g.added_sugar_g as number)
+        : null;
+
+  if (measuredSugarForRules !== null) {
+    const sugarVal = measuredSugarForRules;
+    const intrinsicContextNote =
+      useAddedSugarForIntrinsicCheck && hasProvidedTotalSugar
+        ? ` (Added Sugar evaluated; intrinsic Total Sugar ${nutritionPer100g.total_sugar_g}g/100g)`
+        : "";
+    if (sugarVal > sugarThreshold) {
+      hfssHexagonWarnings.push({
+        type: "HIGH IN TOTAL SUGAR",
+        measuredValue: `${sugarVal}g/100g`,
+        thresholdValue: `> ${sugarThreshold}g/100g`,
+        profileTriggered: sugarProfileTag,
+      });
+      const penalty =
+        isDiabetic || isKidsSafe ? PENALTY_SUGAR_STRICT : PENALTY_SUGAR_GENERAL;
+      score += penalty;
+      ruleAuditTrail.push({
+        rule: "HFSS Total Sugar Check",
+        detail: `${sugarVal}g/100g vs ${sugarProfileTag} limit <= ${sugarThreshold}g/100g (EXCEEDED)${intrinsicContextNote}`,
+        pointsDelta: penalty,
+        category: "hfss",
+      });
+    } else if (isDiabetic && sugarVal > SUGAR_DIABETIC_CAUTION_G) {
+      score += PENALTY_SUGAR_DIABETIC_CAUTION;
+      ruleAuditTrail.push({
+        rule: "HFSS Total Sugar Check (Diabetic Caution)",
+        detail: `${sugarVal}g/100g vs ideal Diabetic limit <= ${SUGAR_DIABETIC_CAUTION_G}g/100g (HFSS limit <= ${sugarThreshold}g/100g)`,
+        pointsDelta: PENALTY_SUGAR_DIABETIC_CAUTION,
+        category: "hfss",
+      });
+    } else {
+      ruleAuditTrail.push({
+        rule: "HFSS Total Sugar Check",
+        detail: `${sugarVal}g/100g vs ${sugarProfileTag} limit <= ${sugarThreshold}g/100g (Within limit)${intrinsicContextNote}`,
+        pointsDelta: 0,
+        category: "hfss",
+      });
+    }
+  } else {
+    ruleAuditTrail.push({
+      rule: "HFSS Total Sugar Check",
+      detail: `Not listed on Nutrition Facts table (${sugarProfileTag} limit <= ${sugarThreshold}g/100g)`,
+      pointsDelta: 0,
+      category: "hfss",
+    });
+  }
+
+  const sodiumThreshold =
+    isLowSodium || isKidsSafe
+      ? SODIUM_THRESHOLD_STRICT_MG
+      : SODIUM_THRESHOLD_GENERAL_MG;
+  const sodiumProfileTag = isLowSodium
+    ? "Low Sodium"
+    : isKidsSafe
+      ? "Kids-Safe"
+      : "FSSAI/ICMR-NIN";
+  const thresholdSalt = (
+    (sodiumThreshold * SALT_EQUIVALENT_MULTIPLIER) /
+    1000
+  ).toFixed(2);
+
+  if (
+    typeof nutritionPer100g.sodium_mg === "number" &&
+    Number.isFinite(nutritionPer100g.sodium_mg)
+  ) {
+    const sodiumVal = nutritionPer100g.sodium_mg;
+    const saltEquiv = (
+      (sodiumVal * SALT_EQUIVALENT_MULTIPLIER) /
+      1000
+    ).toFixed(2);
+    if (sodiumVal > sodiumThreshold) {
+      hfssHexagonWarnings.push({
+        type: "HIGH IN SALT / SODIUM",
+        measuredValue: `${sodiumVal}mg sodium (${saltEquiv}g salt)/100g`,
+        thresholdValue: `> ${sodiumThreshold}mg (${thresholdSalt}g salt)/100g`,
+        profileTriggered: sodiumProfileTag,
+      });
+      const penalty =
+        isLowSodium || isKidsSafe
+          ? PENALTY_SODIUM_STRICT
+          : PENALTY_SODIUM_GENERAL;
+      score += penalty;
+      ruleAuditTrail.push({
+        rule: "HFSS Salt / Sodium Check",
+        detail: `${sodiumVal}mg/100g (${saltEquiv}g salt) vs ${sodiumProfileTag} limit <= ${sodiumThreshold}mg/100g (${thresholdSalt}g salt) (EXCEEDED)`,
+        pointsDelta: penalty,
+        category: "hfss",
+      });
+    } else {
+      ruleAuditTrail.push({
+        rule: "HFSS Salt / Sodium Check",
+        detail: `${sodiumVal}mg/100g (${saltEquiv}g salt) vs ${sodiumProfileTag} limit <= ${sodiumThreshold}mg/100g (${thresholdSalt}g salt) (Within limit)`,
+        pointsDelta: 0,
+        category: "hfss",
+      });
+    }
+  } else {
+    ruleAuditTrail.push({
+      rule: "HFSS Salt / Sodium Check",
+      detail: `Not listed on Nutrition Facts table (${sodiumProfileTag} limit <= ${sodiumThreshold}mg/100g)`,
+      pointsDelta: 0,
+      category: "hfss",
+    });
+  }
+
+  const satFatThreshold = isKidsSafe
+    ? SAT_FAT_THRESHOLD_KIDS_G
+    : SAT_FAT_THRESHOLD_GENERAL_G;
+  const satFatProfileTag = isKidsSafe ? "Kids-Safe" : "FSSAI/ICMR-NIN";
+
+  if (
+    typeof nutritionPer100g.saturated_fat_g === "number" &&
+    Number.isFinite(nutritionPer100g.saturated_fat_g)
+  ) {
+    const satFatVal = nutritionPer100g.saturated_fat_g;
+    if (satFatVal > satFatThreshold) {
+      hfssHexagonWarnings.push({
+        type: "HIGH IN SATURATED FAT",
+        measuredValue: `${satFatVal}g/100g`,
+        thresholdValue: `> ${satFatThreshold}g/100g`,
+        profileTriggered: satFatProfileTag,
+      });
+      const penalty = isKidsSafe ? PENALTY_SAT_FAT_KIDS : PENALTY_SAT_FAT_GENERAL;
+      score += penalty;
+      ruleAuditTrail.push({
+        rule: "HFSS Saturated Fat Check",
+        detail: `${satFatVal}g/100g vs ${satFatProfileTag} limit <= ${satFatThreshold}g/100g (EXCEEDED)`,
+        pointsDelta: penalty,
+        category: "hfss",
+      });
+    } else {
+      ruleAuditTrail.push({
+        rule: "HFSS Saturated Fat Check",
+        detail: `${satFatVal}g/100g vs ${satFatProfileTag} limit <= ${satFatThreshold}g/100g (Within limit)`,
+        pointsDelta: 0,
+        category: "hfss",
+      });
+    }
+  } else {
+    ruleAuditTrail.push({
+      rule: "HFSS Saturated Fat Check",
+      detail: `Not listed on Nutrition Facts table (${satFatProfileTag} limit <= ${satFatThreshold}g/100g)`,
+      pointsDelta: 0,
+      category: "hfss",
+    });
+  }
+
+  // 2. Trans Fat Check
+  if (
+    typeof nutritionPer100g.trans_fat_g === "number" &&
+    Number.isFinite(nutritionPer100g.trans_fat_g)
+  ) {
+    const transVal = nutritionPer100g.trans_fat_g;
+    if (transVal > TRANS_FAT_THRESHOLD_G) {
+      score += PENALTY_TRANS_FAT;
+      ruleAuditTrail.push({
+        rule: "FSSAI Trans Fat Check",
+        detail: `${transVal}g/100g vs FSSAI/ICMR-NIN limit <= ${TRANS_FAT_THRESHOLD_G}g/100g (EXCEEDED)`,
+        pointsDelta: PENALTY_TRANS_FAT,
+        category: "hfss",
+      });
+    } else {
+      ruleAuditTrail.push({
+        rule: "FSSAI Trans Fat Check",
+        detail: `${transVal}g/100g vs FSSAI/ICMR-NIN limit <= ${TRANS_FAT_THRESHOLD_G}g/100g (Within limit)`,
+        pointsDelta: 0,
+        category: "hfss",
+      });
+    }
+  } else {
+    ruleAuditTrail.push({
+      rule: "FSSAI Trans Fat Check",
+      detail: `Not listed on Nutrition Facts table (FSSAI/ICMR-NIN limit <= ${TRANS_FAT_THRESHOLD_G}g/100g)`,
+      pointsDelta: 0,
+      category: "hfss",
+    });
+  }
+
+  // 3. Apply Ingredient Penalties (ingredients already parsed & scanned above)
 
   if (hasPalmOilAnywhere) {
     score += PENALTY_PALM_OIL_ANYWHERE;
@@ -1099,7 +1121,9 @@ export function evaluateClinicalRules(
     typeof sodiumVal === "number" &&
     Number.isFinite(sodiumVal) &&
     sodiumVal >
-      (isLowSodium ? SODIUM_THRESHOLD_STRICT_MG : SODIUM_ELEVATED_GENERAL_MG);
+      (isLowSodium
+        ? SODIUM_ORGAN_IMPACT_LOW_SODIUM_MG
+        : SODIUM_ORGAN_IMPACT_GENERAL_MG);
 
   if (hasElevatedSodium || matchedSodiumAdditives.length > 0) {
     const triggers: string[] = [];
@@ -1194,6 +1218,42 @@ export function evaluateClinicalRules(
     });
   }
 
+  // Align organ-system impact cards with high-scoring clean whole foods:
+  // When score >= 85 and neither HFSS limits nor high-risk INS codes fired,
+  // suppress standalone Blood Pressure warnings and downgrade any residual note
+  // into a neutral portion-guidance note.
+  const hasAnyHfssLimitTriggered = hfssHexagonWarnings.length > 0;
+  const hasAnyHighRiskInsCode = matchedInsAdditives.some(
+    (a) => a.riskTier === "high"
+  );
+  const shouldDowngradeResidualImpacts =
+    cleanlinessScore >= RESIDUAL_DOWNGRADE_MIN_SCORE &&
+    !hasAnyHfssLimitTriggered &&
+    !hasAnyHighRiskInsCode;
+
+  if (shouldDowngradeResidualImpacts) {
+    for (let i = prolongedUseImpacts.length - 1; i >= 0; i--) {
+      if (prolongedUseImpacts[i].organSystem === "Blood Pressure & Kidneys") {
+        prolongedUseImpacts.splice(i, 1);
+      }
+    }
+
+    for (let i = 0; i < prolongedUseImpacts.length; i++) {
+      const impact = prolongedUseImpacts[i];
+      if (impact.severity !== "Low / Safe") {
+        prolongedUseImpacts[i] = {
+          ...impact,
+          severity: "Low / Safe",
+          shortTermEffect:
+            "Naturally occurring sugars or energy-dense whole-food fats digest steadily in small servings without ultra-processed additives.",
+          longTermImpact:
+            "In a clean whole-food matrix (score >= 85 with no HFSS triggers), moderate portioning (20–30 g/day) supports balanced long-term metabolic and cardiovascular health without risk escalation (ICMR-NIN Guidelines).",
+          safeConsumptionFrequency: "Low Risk — Watch Portion Size (20–30 g/day)",
+        };
+      }
+    }
+  }
+
   // Ensure every scanned product has at least a clean Low / Safe summary if no risks fired
   if (prolongedUseImpacts.length === 0) {
     prolongedUseImpacts.push({
@@ -1204,7 +1264,9 @@ export function evaluateClinicalRules(
         "Gentle digestion and steady post-meal energy without sharp glucose or sodium spikes.",
       longTermImpact:
         "Supports balanced cardiometabolic health and gut comfort over 6–24+ months of regular dietary use (ICMR-NIN Guidelines).",
-      safeConsumptionFrequency: "Suitable for Regular Intake",
+      safeConsumptionFrequency: shouldDowngradeResidualImpacts
+        ? "Low Risk — Watch Portion Size (20–30 g/day)"
+        : "Suitable for Regular Intake",
     });
   }
 

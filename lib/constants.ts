@@ -100,6 +100,7 @@ export const SCORE_MIN = 0;
 export const SCORE_MAX = 100;
 export const VERDICT_CLEAN_MIN_SCORE = 70;
 export const VERDICT_MODERATE_MIN_SCORE = 40;
+export const RESIDUAL_DOWNGRADE_MIN_SCORE = 85;
 
 export const SUGAR_THRESHOLD_STRICT_G = 10;
 export const SUGAR_THRESHOLD_GENERAL_G = 22.5;
@@ -108,7 +109,8 @@ export const SUGAR_HIGH_METABOLIC_GENERAL_G = 15;
 
 export const SODIUM_THRESHOLD_STRICT_MG = 250;
 export const SODIUM_THRESHOLD_GENERAL_MG = 600;
-export const SODIUM_ELEVATED_GENERAL_MG = 400;
+export const SODIUM_ORGAN_IMPACT_GENERAL_MG = 300;
+export const SODIUM_ORGAN_IMPACT_LOW_SODIUM_MG = 120;
 export const SALT_EQUIVALENT_MULTIPLIER = 2.5;
 
 export const SAT_FAT_THRESHOLD_KIDS_G = 4.2;
@@ -287,6 +289,8 @@ export const PROLONGED_USE_TRANSLATIONS: Record<
     "Limit to Small Portions (2–3x / week)":
       "सीमित मात्रा में सेवन (सप्ताह में 2–3 बार)",
     "Suitable for Regular Intake": "नियमित सेवन के लिए उपयुक्त",
+    "Low Risk — Watch Portion Size (20–30 g/day)":
+      "कम जोखिम — मात्रा नियंत्रित रखें (20–30 ग्राम/दिन)",
     "Back Label Required": "पीछे का लेबल आवश्यक है",
     "This front-pack photo contains no nutritional table, no ingredients list, and no front-of-pack health claims to audit. Please upload the back-of-pack nutrition and ingredients photo to generate a clinical FSSAI score.":
       "इस फ्रंट-पैक फ़ोटो में कोई पोषण तालिका, सामग्री सूची या फ़्रंट-ऑफ़-पैक स्वास्थ्य दावा नहीं है। क्लिनिकल FSSAI स्कोर प्राप्त करने के लिए कृपया पैकेट के पीछे की पोषण और सामग्री फ़ोटो अपलोड करें।",
@@ -308,6 +312,10 @@ export const PROLONGED_USE_TRANSLATIONS: Record<
       "ब्लड शुगर या सोडियम में तेज़ उछाल के बिना सहज पाचन और संतुलित ऊर्जा प्रदान करता है।",
     "Supports balanced cardiometabolic health and gut comfort over 6–24+ months of regular dietary use (ICMR-NIN Guidelines).":
       "6–24+ महीनों के नियमित आहार में संतुलित हृदय-चयापचय स्वास्थ्य और पाचन आराम को सहारा देता है (ICMR-NIN दिशानिर्देश)।",
+    "Naturally occurring sugars or energy-dense whole-food fats digest steadily in small servings without ultra-processed additives.":
+      "प्राकृतिक शर्करा और संपूर्ण खाद्य पदार्थों की वसा बिना किसी अल्ट्रा-प्रोसेस्ड एडिटिव्स के सीमित मात्रा में आसानी से पचती है।",
+    "In a clean whole-food matrix (score >= 85 with no HFSS triggers), moderate portioning (20–30 g/day) supports balanced long-term metabolic and cardiovascular health without risk escalation (ICMR-NIN Guidelines).":
+      "स्वच्छ संपूर्ण-खाद्य श्रेणी (स्कोर >= 85 और बिना HFSS चेतावनी) में 20–30 ग्राम/दिन की संतुलित मात्रा दीर्घकालिक चयापचय और हृदय स्वास्थ्य का समर्थन करती है (ICMR-NIN दिशानिर्देश)।",
     "Increases post-meal lipid load and causes temporary arterial endothelial stiffness during digestion.":
       "खाने के बाद रक्त में वसा का भार बढ़ाता है और पाचन के दौरान धमनियों की लचक में अस्थायी जकड़न पैदा करता है।",
     "Daily consumption over 6–24+ months elevates LDL ('bad') cholesterol, promotes arterial plaque buildup, and adds long-term cardiovascular strain (ICMR-NIN Guidelines).":
@@ -339,6 +347,8 @@ export const PROLONGED_USE_TRANSLATIONS: Record<
     "Limit to Small Portions (2–3x / week)":
       "मर्यादित प्रमाणात सेवन (आठवड्यातून २–३ वेळा)",
     "Suitable for Regular Intake": "नियमित सेवनासाठी योग्य",
+    "Low Risk — Watch Portion Size (20–30 g/day)":
+      "कमी धोका — प्रमाण मर्यादित ठेवा (२०–३० ग्रॅम/दिवस)",
     "Back Label Required": "मागील लेबल आवश्यक आहे",
     "This front-pack photo contains no nutritional table, no ingredients list, and no front-of-pack health claims to audit. Please upload the back-of-pack nutrition and ingredients photo to generate a clinical FSSAI score.":
       "या फ्रंट-पॅक फोटोमध्ये पोषण तक्ता, घटकांची यादी किंवा कोणताही आरोग्य दावा नाही. क्लिनिकल FSSAI स्कोअर मिळवण्यासाठी कृपया पॅकेटच्या मागील पोषण व घटक यादीचा फोटो अपलोड करा.",
@@ -360,6 +370,10 @@ export const PROLONGED_USE_TRANSLATIONS: Record<
       "साखर किंवा सोडियममध्ये तीव्र वाढ न करता हलके पचन आणि स्थिर ऊर्जा देतो.",
     "Supports balanced cardiometabolic health and gut comfort over 6–24+ months of regular dietary use (ICMR-NIN Guidelines).":
       "६–२४+ महिन्यांच्या नियमित आहारात संतुलित हृदय-चयापचय आरोग्य आणि पचन सुखकर ठेवण्यास मदत करतो (ICMR-NIN मार्गदर्शक तत्त्वे).",
+    "Naturally occurring sugars or energy-dense whole-food fats digest steadily in small servings without ultra-processed additives.":
+      "नैसर्गिक साखर आणि संपूर्ण अन्नपदार्थांतील स्निग्धांश कोणत्याही अल्ट्रा-प्रोसेस्ड घटकांशिवाय लहान प्रमाणात हळुवार पचतात.",
+    "In a clean whole-food matrix (score >= 85 with no HFSS triggers), moderate portioning (20–30 g/day) supports balanced long-term metabolic and cardiovascular health without risk escalation (ICMR-NIN Guidelines).":
+      "स्वच्छ संपूर्ण-अन्न श्रेणीत (स्कोअर >= ८५ आणि कोणतीही HFSS चेतावणी नसताना) २०–३० ग्रॅम/दिवस मर्यादित प्रमाण दीर्घकालीन चयापचय आणि हृदय आरोग्यास पूरक ठरते (ICMR-NIN मार्गदर्शक तत्त्वे).",
     "Increases post-meal lipid load and causes temporary arterial endothelial stiffness during digestion.":
       "सेवनानंतर रक्तातील चरबीचा भार वाढवतो आणि पचनादरम्यान रक्तवाहिन्यांच्या लवचिकतेत तात्पुरती ताठरता आणतो.",
     "Daily consumption over 6–24+ months elevates LDL ('bad') cholesterol, promotes arterial plaque buildup, and adds long-term cardiovascular strain (ICMR-NIN Guidelines).":
